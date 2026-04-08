@@ -92,13 +92,24 @@ button:disabled {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow: hidden;
 }
 
-.catalog-content {
+.catalog-main-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.catalog-content {
   padding: 0 18px 18px;
+}
+
+.catalog-content > * {
+  min-width: 0;
 }
 
 .catalog-scroll {
@@ -324,10 +335,22 @@ button:disabled {
   cursor: pointer;
 }
 
+.app-page {
+  min-height: 100%;
+}
+
+.app-shell {
+  min-height: 0;
+}
+
 @media (max-width: 979px) {
   .catalog-sidebar,
   .catalog-main {
     border-radius: 0;
+  }
+
+  .catalog-sidebar {
+    max-height: 340px;
   }
 
   .catalog-content {

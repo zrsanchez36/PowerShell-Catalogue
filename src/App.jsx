@@ -311,7 +311,8 @@ export default function App() {
             display:"flex",
             flexDirection:isCompact ? "column" : "row",
             gap:isCompact ? 0 : 18,
-            height:isCompact ? "100vh" : "calc(100vh - 36px)",
+            minHeight:isCompact ? "100dvh" : "calc(100dvh - 36px)",
+            height:isCompact ? "100dvh" : "calc(100dvh - 36px)",
           }}
         >
           <CatalogSidebar
@@ -341,56 +342,58 @@ export default function App() {
               borderRadius:isCompact ? 0 : 28,
             }}
           >
-            <CatalogToolbar
-              isCompact={isCompact}
-              search={search}
-              onSearchChange={setSearch}
-              sort={sort}
-              onSortChange={setSort}
-              sortOptions={SORT_OPTIONS}
-              resultCount={filtered.length}
-              onAdd={() => setModal({ mode:"add" })}
-              totalScripts={allScripts.length}
-              userCount={userScripts.length}
-              favoriteCount={favorites.length}
-              hasFilters={hasFilters}
-              activeCat={activeCat}
-              activeTag={activeTag}
-              onClearCategory={() => setActiveCat(null)}
-              onClearTag={() => setActiveTag(null)}
-              onClearSearch={() => setSearch("")}
-              onClearFilters={clearFilters}
-            />
+            <div className="catalog-main-scroll catalog-scroll">
+              <CatalogToolbar
+                isCompact={isCompact}
+                search={search}
+                onSearchChange={setSearch}
+                sort={sort}
+                onSortChange={setSort}
+                sortOptions={SORT_OPTIONS}
+                resultCount={filtered.length}
+                onAdd={() => setModal({ mode:"add" })}
+                totalScripts={allScripts.length}
+                userCount={userScripts.length}
+                favoriteCount={favorites.length}
+                hasFilters={hasFilters}
+                activeCat={activeCat}
+                activeTag={activeTag}
+                onClearCategory={() => setActiveCat(null)}
+                onClearTag={() => setActiveTag(null)}
+                onClearSearch={() => setSearch("")}
+                onClearFilters={clearFilters}
+              />
 
-            <div className="catalog-content catalog-scroll">
-              {filtered.length === 0 ? (
-                <EmptyState
-                  tab={tab}
-                  hasFilters={hasFilters}
-                  onClearFilters={clearFilters}
-                  onAdd={() => setModal({ mode:"add" })}
-                />
-              ) : (
-                <div style={{ columns, gap:16 }}>
-                  {filtered.map((script) => (
-                    <div key={script.id} style={{ breakInside:"avoid", marginBottom:16 }}>
-                      <ScriptCard
-                        script={script}
-                        isFav={favorites.includes(script.id)}
-                        activeTag={activeTag}
-                        onFav={() => toggleFav(script.id)}
-                        onEdit={() => setModal({ mode:"edit", script })}
-                        onDelete={() => setDelTarget(script)}
-                        onTagClick={(tag) => {
-                          setActiveTag(tag === activeTag ? null : tag);
-                          setActiveCat(null);
-                        }}
-                        onCopy={(view) => pushToast("Copied to clipboard", `${script.title} • ${view}`)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="catalog-content">
+                {filtered.length === 0 ? (
+                  <EmptyState
+                    tab={tab}
+                    hasFilters={hasFilters}
+                    onClearFilters={clearFilters}
+                    onAdd={() => setModal({ mode:"add" })}
+                  />
+                ) : (
+                  <div style={{ columns, gap:16 }}>
+                    {filtered.map((script) => (
+                      <div key={script.id} style={{ breakInside:"avoid", marginBottom:16 }}>
+                        <ScriptCard
+                          script={script}
+                          isFav={favorites.includes(script.id)}
+                          activeTag={activeTag}
+                          onFav={() => toggleFav(script.id)}
+                          onEdit={() => setModal({ mode:"edit", script })}
+                          onDelete={() => setDelTarget(script)}
+                          onTagClick={(tag) => {
+                            setActiveTag(tag === activeTag ? null : tag);
+                            setActiveCat(null);
+                          }}
+                          onCopy={(view) => pushToast("Copied to clipboard", `${script.title} • ${view}`)}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </main>
         </div>

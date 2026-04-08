@@ -1,0 +1,40 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="shell-bg" x1="164" y1="120" x2="860" y2="904" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0F172A"/>
+      <stop offset="0.52" stop-color="#13213B"/>
+      <stop offset="1" stop-color="#0A1020"/>
+    </linearGradient>
+    <linearGradient id="shell-accent" x1="210" y1="188" x2="790" y2="820" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2563EB"/>
+      <stop offset="0.5" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="292" y1="314" x2="730" y2="730" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <filter id="shadow" x="80" y="80" width="864" height="864" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feFlood flood-opacity="0" result="BackgroundImageFix"/>
+      <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+      <feOffset dy="34"/>
+      <feGaussianBlur stdDeviation="42"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.0196078 0 0 0 0 0.0588235 0 0 0 0 0.133333 0 0 0 0.36 0"/>
+      <feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1_1"/>
+      <feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_1_1" result="shape"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="#EEF4FF"/>
+
+  <g filter="url(#shadow)">
+    <rect x="116" y="116" width="792" height="792" rx="196" fill="url(#shell-bg)"/>
+    <rect x="146" y="146" width="732" height="732" rx="168" fill="url(#shell-accent)" fill-opacity="0.12" stroke="#93C5FD" stroke-opacity="0.35"/>
+    <rect x="208" y="208" width="608" height="608" rx="144" fill="url(#shell-accent)"/>
+    <path d="M382 416L518 512L382 608" stroke="url(#glyph)" stroke-width="54" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="528" y="579" width="152" height="42" rx="21" fill="url(#glyph)"/>
+    <path d="M384 770C509.884 824.712 670.172 792.646 760 690" stroke="#7DD3FC" stroke-width="24" stroke-linecap="round" opacity="0.75"/>
+    <circle cx="330" cy="328" r="20" fill="#BFDBFE" opacity="0.85"/>
+    <circle cx="392" cy="286" r="12" fill="#E0F2FE" opacity="0.92"/>
+  </g>
+</svg>

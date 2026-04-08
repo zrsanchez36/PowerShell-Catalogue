@@ -1,3 +1,7 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { LazyStore } from "@tauri-apps/plugin-store";
 import { BUILTIN } from "../data/catalogData";
 
 const STORAGE_KEYS = {
@@ -10,6 +14,8 @@ const LEGACY_KEYS = {
   favorites: "ps:favorites",
 };
 
+const DESKTOP_STORE_FILE = "catalogue-state.json";
+const EXPORT_FILENAME = "my-powershell-catalogue-scripts.json";
 const BUILTIN_TIMESTAMP = "2026-04-07T00:00:00.000Z";
 
 const PS_CMDLETS = [
@@ -76,6 +82,21 @@ export function highlight(raw = "") {
 }
 
 function getStorageApi() {
+  if (isDesktopApp()) {
+    return {
+      async get(key) {
+        const store = await getDesktopStore();
+        return store ? await store.get(key) : null;
+      },
+      async set(key, value) {
+        const store = await getDesktopStore();
+        if (!store) return;
+        await store.set(key, value);
+        await store.save();
+      },
+    };
+  }
+
   if (typeof window !== "undefined" && window.storage?.get && window.storage?.set) {
     return {
       async get(key) {
@@ -83,7 +104,7 @@ function getStorageApi() {
         return result ? result.value : null;
       },
       async set(key, value) {
-        await window.storage.set(key, value);
+        await window.storage.set(key, JSON.stringify(value));
       },
     };
   }
@@ -94,7 +115,7 @@ function getStorageApi() {
         return window.localStorage.getItem(key);
       },
       async set(key, value) {
-        window.localStorage.setItem(key, value);
+        window.localStorage.setItem(key, JSON.stringify(value));
       },
     };
   }
@@ -107,24 +128,11 @@ function getStorageApi() {
   };
 }
 
-async function sGetRaw(key) {
-  try {
-    return await getStorageApi().get(key);
-  } catch {
-    return null;
-  }
-}
-
-async function sSetRaw(key, value) {
-  try {
-    await getStorageApi().set(key, value);
-  } catch {}
-}
-
 async function sGet(key, fallback) {
   try {
-    const raw = await sGetRaw(key);
-    return raw ? JSON.parse(raw) : fallback;
+    const raw = await getStorageApi().get(key);
+    if (raw == null) return fallback;
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
   } catch {
     return fallback;
   }
@@ -132,8 +140,128 @@ async function sGet(key, fallback) {
 
 async function sSet(key, value) {
   try {
-    await sSetRaw(key, JSON.stringify(value));
+    await getStorageApi().set(key, value);
   } catch {}
+}
+
+let desktopStorePromise;
+
+export function isDesktopApp() {
+  return typeof window !== "undefined" && isTauri();
+}
+
+async function getDesktopStore() {
+  if (!isDesktopApp()) return null;
+
+  if (!desktopStorePromise) {
+    desktopStorePromise = Promise.resolve(new LazyStore(DESKTOP_STORE_FILE, {
+      defaults: {},
+      autoSave:false,
+    }));
+  }
+
+  return desktopStorePromise;
+}
+
+function readBrowserStorageValue(key, fallback) {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) {
+      return fallback;
+    }
+
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function getDesktopMigrationFallback() {
+  if (!isDesktopApp()) {
+    return {
+      scripts:null,
+      favorites:null,
+      legacyScripts:[],
+      legacyFavorites:[],
+    };
+  }
+
+  return {
+    scripts:readBrowserStorageValue(STORAGE_KEYS.scripts, null),
+    favorites:readBrowserStorageValue(STORAGE_KEYS.favorites, null),
+    legacyScripts:readBrowserStorageValue(LEGACY_KEYS.scripts, []),
+    legacyFavorites:readBrowserStorageValue(LEGACY_KEYS.favorites, []),
+  };
+}
+
+function normalizeDialogPath(selection) {
+  if (Array.isArray(selection)) {
+    return selection[0] || null;
+  }
+
+  return selection || null;
+}
+
+export async function readImportSource(file) {
+  if (file) {
+    return file.text();
+  }
+
+  if (!isDesktopApp()) {
+    return null;
+  }
+
+  const selectedPath = normalizeDialogPath(await open({
+    title:"Import PowerShell Catalogue JSON",
+    directory:false,
+    multiple:false,
+    filters:[
+      { name:"JSON Files", extensions:["json"] },
+    ],
+  }));
+
+  if (typeof selectedPath !== "string" || !selectedPath) {
+    return null;
+  }
+
+  return readTextFile(selectedPath);
+}
+
+export async function saveExportPayload(scripts) {
+  if (!scripts.length) {
+    return { status:"empty" };
+  }
+
+  const payload = JSON.stringify(scripts, null, 2);
+
+  if (isDesktopApp()) {
+    const targetPath = await save({
+      title:"Export PowerShell Catalogue JSON",
+      defaultPath:EXPORT_FILENAME,
+      filters:[
+        { name:"JSON Files", extensions:["json"] },
+      ],
+    });
+
+    if (typeof targetPath !== "string" || !targetPath) {
+      return { status:"cancelled" };
+    }
+
+    await writeTextFile(targetPath, payload);
+    return { status:"saved", count:scripts.length, target:targetPath };
+  }
+
+  const blob = new Blob([payload], { type:"application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = EXPORT_FILENAME;
+  link.click();
+
+  URL.revokeObjectURL(url);
+
+  return { status:"saved", count:scripts.length, target:EXPORT_FILENAME };
 }
 
 export function nowIso() {
@@ -217,22 +345,28 @@ function migrateScripts(items) {
 }
 
 export async function loadAppState() {
-  const [v2Scripts, v2Favs, legacyScripts, legacyFavs] = await Promise.all([
+  const [storedScripts, storedFavorites, storedLegacyScripts, storedLegacyFavorites] = await Promise.all([
     sGet(STORAGE_KEYS.scripts, null),
     sGet(STORAGE_KEYS.favorites, null),
     sGet(LEGACY_KEYS.scripts, []),
     sGet(LEGACY_KEYS.favorites, []),
   ]);
 
+  const migrationFallback = getDesktopMigrationFallback();
+  const v2Scripts = storedScripts ?? migrationFallback.scripts;
+  const v2Favs = storedFavorites ?? migrationFallback.favorites;
+  const legacyScripts = storedLegacyScripts?.length ? storedLegacyScripts : migrationFallback.legacyScripts;
+  const legacyFavs = storedLegacyFavorites?.length ? storedLegacyFavorites : migrationFallback.legacyFavorites;
+
   const scripts = migrateScripts(v2Scripts ?? legacyScripts ?? []);
   const scriptIds = new Set(scripts.map((script) => script.id));
   const favorites = [...new Set((v2Favs ?? legacyFavs ?? []).filter((id) => scriptIds.has(id)))];
 
-  if (v2Scripts == null && legacyScripts?.length) {
+  if (storedScripts == null && (migrationFallback.scripts != null || legacyScripts?.length)) {
     await sSet(STORAGE_KEYS.scripts, scripts);
   }
 
-  if (v2Favs == null && legacyFavs?.length) {
+  if (storedFavorites == null && (migrationFallback.favorites != null || legacyFavs?.length)) {
     await sSet(STORAGE_KEYS.favorites, favorites);
   }
 

@@ -5,7 +5,7 @@ A React + Vite app for organizing PowerShell snippets in a searchable catalogue.
 ## Features
 
 - Browse built-in script examples by category
-- Save your own scripts locally in the browser
+- Save your own scripts locally on the device
 - Favorite, sort, search, import, and export custom entries
 - Store script metadata like modules, safety level, notes, and sample output
 
@@ -62,8 +62,9 @@ Then open the local Vite URL shown in your terminal, usually:
 ## Notes About Storage
 
 - This app does not require a backend or user account
-- Your custom scripts and favorites are saved locally in your browser
-- If you switch browsers or clear browser storage, your saved items may be lost unless you exported them first
+- In the browser, your custom scripts and favorites are saved locally in that browser
+- In the desktop app, your custom scripts and favorites are saved in app storage on that device
+- If you switch devices or clear local data, your saved items may be lost unless you exported them first
 
 ## Build
 
@@ -76,6 +77,33 @@ To preview the production build locally:
 ```bash
 npm run preview
 ```
+
+## Desktop App (Tauri)
+
+This project also has a Tauri desktop wrapper on the desktop branch.
+
+### Extra Requirements for Desktop Builds
+
+- Rust and Cargo
+- Platform-specific build tools for your OS
+
+### Run the Desktop App in Development
+
+```bash
+npm run tauri:dev
+```
+
+The desktop app uses native file dialogs for JSON import and export, and it saves your catalogue in the app's local storage directory.
+
+### Build the Desktop App
+
+```bash
+npm run tauri:build
+```
+
+This creates desktop build output inside:
+
+`src-tauri/target/`
 
 ## Project Structure
 

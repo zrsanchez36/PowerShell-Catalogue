@@ -4,12 +4,15 @@ import {
   buildBuiltinScripts,
   filterAndSortScripts,
   getColumnLayout,
+  isDesktopApp,
   loadAppState,
   makeId,
   normalizeScript,
   nowIso,
   persistFavorites,
   persistScripts,
+  readImportSource,
+  saveExportPayload,
   scriptFingerprint,
 } from "./lib/catalog";
 import { CatalogSidebar, CatalogToolbar, EmptyState, Toasts } from "./components/CatalogChrome";
@@ -17,6 +20,7 @@ import ScriptCard from "./components/ScriptCard";
 import { DeleteConfirm, ScriptModal } from "./components/ScriptModal";
 
 export default function App() {
+  const desktopShell = isDesktopApp();
   const [userScripts, setUserScripts] = useState([]);
   const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -196,22 +200,24 @@ export default function App() {
   const exportScripts = () => {
     if (!userScripts.length) return;
 
-    const blob = new Blob([JSON.stringify(userScripts, null, 2)], { type:"application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "my-powershell-catalogue-scripts.json";
-    link.click();
-
-    URL.revokeObjectURL(url);
-    pushToast("Export complete", `${userScripts.length} custom scripts saved to JSON.`);
+    saveExportPayload(userScripts)
+      .then((result) => {
+        if (result.status === "saved") {
+          pushToast("Export complete", `${result.count} custom scripts saved to JSON.`);
+        }
+      })
+      .catch(() => {
+        pushToast("Export failed", "The JSON file could not be written.");
+      });
   };
 
   const importScripts = async (file) => {
-    if (!file) return;
+    const text = await readImportSource(file).catch(() => {
+      pushToast("Import failed", "The selected file could not be read.");
+      return null;
+    });
 
-    const text = await file.text();
+    if (!text) return;
     let parsed;
 
     try {
@@ -288,7 +294,7 @@ export default function App() {
             Loading your workspace…
           </div>
           <div style={{ fontSize:14, color:"#64748b", marginTop:8 }}>
-            Pulling custom scripts and favorites from local storage.
+            Pulling custom scripts and favorites from {desktopShell ? "local app storage" : "local storage"}.
           </div>
         </div>
       </div>
@@ -334,6 +340,7 @@ export default function App() {
             onExport={exportScripts}
             onImport={importScripts}
             canExport={Boolean(userScripts.length)}
+            isDesktop={desktopShell}
           />
 
           <main

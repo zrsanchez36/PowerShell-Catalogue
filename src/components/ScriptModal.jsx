@@ -91,7 +91,7 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
               {mode === "add" ? "Add New Script" : "Edit Script"}
             </h2>
             <p style={{ fontSize:12.5, color:"#64748b", margin:"6px 0 0" }}>
-              Everything here is stored locally in your browser until you export it.
+              Everything here is stored locally on this device until you export it.
             </p>
           </div>
           <button type="button" onClick={onClose} className="modal-close">

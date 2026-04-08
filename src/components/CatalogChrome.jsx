@@ -83,7 +83,7 @@ export function EmptyState({ tab, hasFilters, onClearFilters, onAdd }) {
       </p>
       <p style={{ fontSize:14, color:"#64748b", margin:"0 0 18px", lineHeight:1.6 }}>
         {tab === "mine"
-          ? "Build out your own catalogue one snippet at a time and keep it saved locally in the browser."
+          ? "Build out your own catalogue one snippet at a time and keep it saved locally on this device."
           : tab === "starred"
             ? "Star the scripts you reach for most often and they’ll show up here."
             : "Try a broader search term or clear one of the active filters."}
@@ -123,6 +123,7 @@ export function CatalogSidebar({
   onExport,
   onImport,
   canExport,
+  isDesktop,
 }) {
   const quickViews = [
     { key:"all", icon:"⊞", label:"All Scripts", count:allScriptsCount },
@@ -176,7 +177,7 @@ export function CatalogSidebar({
           }}
         >
           <div style={{ fontSize:11, fontWeight:700, color:"#dbeafe", letterSpacing:".08em", textTransform:"uppercase" }}>
-            Browser Storage
+            {isDesktop ? "Desktop Storage" : "Browser Storage"}
           </div>
           <div style={{ fontSize:12.5, lineHeight:1.55, color:"#9fb2ca", marginTop:6 }}>
             Your custom scripts stay on this device until you export them to JSON.
@@ -306,19 +307,25 @@ export function CatalogSidebar({
         <button type="button" className="sidebar-action" onClick={onExport} disabled={!canExport}>
           ↑ Export my scripts
         </button>
-        <label className="sidebar-action sidebar-action-file">
-          <span>↓ Import JSON</span>
-          <input
-            type="file"
-            accept=".json"
-            style={{ display:"none" }}
-            onChange={async (event) => {
-              const file = event.target.files?.[0];
-              await onImport(file);
-              event.target.value = "";
-            }}
-          />
-        </label>
+        {isDesktop ? (
+          <button type="button" className="sidebar-action" onClick={() => onImport()}>
+            ↓ Import JSON
+          </button>
+        ) : (
+          <label className="sidebar-action sidebar-action-file">
+            <span>↓ Import JSON</span>
+            <input
+              type="file"
+              accept=".json"
+              style={{ display:"none" }}
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                await onImport(file);
+                event.target.value = "";
+              }}
+            />
+          </label>
+        )}
       </div>
     </aside>
   );
@@ -380,7 +387,7 @@ export function CatalogToolbar({
           <StatCard
             label="Custom Scripts"
             value={userCount}
-            detail="Saved locally in this browser"
+            detail="Saved locally on this device"
             accent="emerald"
           />
           <StatCard

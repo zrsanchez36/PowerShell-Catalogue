@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { BUILTIN_CATS, EMPTY_FORM } from "../data/catalogData";
 import { normalizeTags } from "../lib/catalog";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
+  const dialogRef = useDialogFocus(onClose);
   const [form, setForm] = useState(() => (
     mode === "edit" && script
       ? {
@@ -84,17 +86,25 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal-card catalog-scroll" style={{ maxWidth:760 }}>
+      <div
+        ref={dialogRef}
+        className="modal-card catalog-scroll"
+        style={{ maxWidth:760 }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="script-dialog-title"
+        tabIndex={-1}
+      >
         <div style={{ padding:"22px 24px 0", display:"flex", alignItems:"center", justifyContent:"space-between", gap:12 }}>
           <div>
-            <h2 style={{ fontSize:20, fontWeight:700, color:"#0f172a", margin:0 }}>
+            <h2 id="script-dialog-title" style={{ fontSize:20, fontWeight:700, color:"#0f172a", margin:0 }}>
               {mode === "add" ? "Add New Script" : "Edit Script"}
             </h2>
             <p style={{ fontSize:12.5, color:"#64748b", margin:"6px 0 0" }}>
               Everything here is stored locally on this device until you export it.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="modal-close">
+          <button type="button" onClick={onClose} className="modal-close" aria-label="Close script editor">
             ✕
           </button>
         </div>
@@ -102,6 +112,7 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
         <div style={{ padding:"18px 24px 24px", display:"flex", flexDirection:"column", gap:14 }}>
           {errors.length > 0 && (
             <div
+              role="alert"
               style={{
                 background:"#fff7ed",
                 border:"1px solid #fdba74",
@@ -117,20 +128,22 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 
           <div style={{ display:"grid", gap:14 }}>
             <div>
-              <label style={labelStyle}>Title *</label>
+              <label htmlFor="script-title" style={labelStyle}>Title *</label>
               <input
                 {...field()}
+                id="script-title"
                 value={form.title}
                 onChange={(event) => setField("title", event.target.value)}
                 placeholder="e.g. Reset Local Admin Password"
                 autoFocus
+                data-dialog-autofocus
               />
             </div>
 
             <div style={{ display:"grid", gridTemplateColumns:isNew ? "1fr 1fr" : "1fr", gap:10 }}>
               <div>
-                <label style={labelStyle}>Category *</label>
-                <select {...field()} value={form.cat} onChange={(event) => setField("cat", event.target.value)}>
+                <label htmlFor="script-category" style={labelStyle}>Category *</label>
+                <select {...field()} id="script-category" value={form.cat} onChange={(event) => setField("cat", event.target.value)}>
                   {allCats.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
@@ -142,9 +155,10 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 
               {isNew && (
                 <div>
-                  <label style={labelStyle}>Category name *</label>
+                  <label htmlFor="script-custom-category" style={labelStyle}>Category name *</label>
                   <input
                     {...field()}
+                    id="script-custom-category"
                     value={form.customCat}
                     onChange={(event) => setField("customCat", event.target.value)}
                     placeholder="e.g. Exchange"
@@ -154,9 +168,10 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
             </div>
 
             <div>
-              <label style={labelStyle}>Description</label>
+              <label htmlFor="script-description" style={labelStyle}>Description</label>
               <input
                 {...field()}
+                id="script-description"
                 value={form.desc}
                 onChange={(event) => setField("desc", event.target.value)}
                 placeholder="Brief explanation of what this script does"
@@ -165,18 +180,20 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 
             <div style={{ display:"grid", gap:10, gridTemplateColumns:"1fr 1fr" }}>
               <div>
-                <label style={labelStyle}>Tags <span style={{ fontWeight:400, textTransform:"none" }}>(comma-separated)</span></label>
+                <label htmlFor="script-tags" style={labelStyle}>Tags <span style={{ fontWeight:400, textTransform:"none" }}>(comma-separated)</span></label>
                 <input
                   {...field()}
+                  id="script-tags"
                   value={form.tags}
                   onChange={(event) => setField("tags", event.target.value)}
                   placeholder="e.g. user, password, AD"
                 />
               </div>
               <div>
-                <label style={labelStyle}>Author</label>
+                <label htmlFor="script-author" style={labelStyle}>Author</label>
                 <input
                   {...field()}
+                  id="script-author"
                   value={form.author}
                   onChange={(event) => setField("author", event.target.value)}
                   placeholder="e.g. Zsoreign Sanchez"
@@ -186,18 +203,20 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 
             <div style={{ display:"grid", gap:10, gridTemplateColumns:"1fr 1fr" }}>
               <div>
-                <label style={labelStyle}>PowerShell version</label>
+                <label htmlFor="script-version" style={labelStyle}>PowerShell version</label>
                 <input
                   {...field()}
+                  id="script-version"
                   value={form.psVersion}
                   onChange={(event) => setField("psVersion", event.target.value)}
                   placeholder="e.g. PowerShell 5.1 / 7.x"
                 />
               </div>
               <div>
-                <label style={labelStyle}>Environment</label>
+                <label htmlFor="script-environment" style={labelStyle}>Environment</label>
                 <input
                   {...field()}
+                  id="script-environment"
                   value={form.environment}
                   onChange={(event) => setField("environment", event.target.value)}
                   placeholder="e.g. AD / Windows endpoint / Exchange"
@@ -207,18 +226,20 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 
             <div style={{ display:"grid", gap:10, gridTemplateColumns:"1fr 1fr" }}>
               <div>
-                <label style={labelStyle}>Required modules</label>
+                <label htmlFor="script-modules" style={labelStyle}>Required modules</label>
                 <input
                   {...field()}
+                  id="script-modules"
                   value={form.modules}
                   onChange={(event) => setField("modules", event.target.value)}
                   placeholder="e.g. ActiveDirectory, ExchangeOnlineManagement"
                 />
               </div>
               <div>
-                <label style={labelStyle}>Prerequisites</label>
+                <label htmlFor="script-prerequisites" style={labelStyle}>Prerequisites</label>
                 <input
                   {...field()}
+                  id="script-prerequisites"
                   value={form.prerequisites}
                   onChange={(event) => setField("prerequisites", event.target.value)}
                   placeholder="e.g. Run in elevated console, VPN connection"
@@ -228,8 +249,8 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 
             <div style={{ display:"grid", gap:10, gridTemplateColumns:"1fr 1fr" }}>
               <div>
-                <label style={labelStyle}>Safety level</label>
-                <select {...field()} value={form.safety} onChange={(event) => setField("safety", event.target.value)}>
+                <label htmlFor="script-safety" style={labelStyle}>Safety level</label>
+                <select {...field()} id="script-safety" value={form.safety} onChange={(event) => setField("safety", event.target.value)}>
                   <option value="safe">Safe / read-only</option>
                   <option value="caution">Use caution</option>
                   <option value="destructive">Potentially destructive</option>
@@ -237,14 +258,14 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
               </div>
               <div style={{ display:"flex", alignItems:"end" }}>
                 <label style={{ display:"flex", alignItems:"center", gap:8, fontSize:13, color:"#334155", cursor:"pointer" }}>
-                  <input type="checkbox" checked={form.requiresAdmin} onChange={(event) => setField("requiresAdmin", event.target.checked)} />
+                  <input id="script-requires-admin" type="checkbox" checked={form.requiresAdmin} onChange={(event) => setField("requiresAdmin", event.target.checked)} />
                   Requires admin
                 </label>
               </div>
             </div>
 
             <div>
-              <label style={labelStyle}>Script *</label>
+              <label htmlFor="script-code" style={labelStyle}>Script *</label>
               <textarea
                 {...field({
                   minHeight:190,
@@ -256,6 +277,7 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
                   color:"#e2e8f0",
                   border:"1px solid #1e293b",
                 })}
+                id="script-code"
                 value={form.code}
                 onChange={(event) => setField("code", event.target.value)}
                 placeholder="# Paste your PowerShell script here…"
@@ -263,7 +285,7 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
             </div>
 
             <div>
-              <label style={labelStyle}>Example output</label>
+              <label htmlFor="script-output" style={labelStyle}>Example output</label>
               <textarea
                 {...field({
                   minHeight:120,
@@ -275,6 +297,7 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
                   color:"#a3e635",
                   border:"1px solid #1e293b",
                 })}
+                id="script-output"
                 value={form.output}
                 onChange={(event) => setField("output", event.target.value)}
                 placeholder="Optional sample output…"
@@ -282,9 +305,10 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
             </div>
 
             <div>
-              <label style={labelStyle}>Notes / warnings</label>
+              <label htmlFor="script-notes" style={labelStyle}>Notes / warnings</label>
               <textarea
                 {...field({ minHeight:110, resize:"vertical", lineHeight:1.6 })}
+                id="script-notes"
                 value={form.notes}
                 onChange={(event) => setField("notes", event.target.value)}
                 placeholder="Optional operational notes, caveats, or cleanup warnings…"
@@ -307,15 +331,26 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
 }
 
 export function DeleteConfirm({ title, onConfirm, onClose }) {
+  const dialogRef = useDialogFocus(onClose);
+
   return (
     <div className="modal-scrim">
-      <div className="modal-card" style={{ maxWidth:380 }}>
+      <div
+        ref={dialogRef}
+        className="modal-card"
+        style={{ maxWidth:380 }}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-dialog-title"
+        aria-describedby="delete-dialog-description"
+        tabIndex={-1}
+      >
         <div style={{ padding:"24px 24px 20px" }}>
-          <h3 style={{ fontSize:18, fontWeight:700, color:"#0f172a", margin:"0 0 10px" }}>
+          <h3 id="delete-dialog-title" style={{ fontSize:18, fontWeight:700, color:"#0f172a", margin:"0 0 10px" }}>
             Delete script?
           </h3>
-          <p style={{ fontSize:13.5, color:"#64748b", margin:"0 0 22px", lineHeight:1.6 }}>
-            <strong>{title}</strong> will be permanently removed from this browser.
+          <p id="delete-dialog-description" style={{ fontSize:13.5, color:"#64748b", margin:"0 0 22px", lineHeight:1.6 }}>
+            <strong>{title}</strong> will be permanently removed from this device.
           </p>
           <div style={{ display:"flex", gap:8, justifyContent:"flex-end" }}>
             <button type="button" className="secondary-action" onClick={onClose}>

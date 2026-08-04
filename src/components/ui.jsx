@@ -22,7 +22,7 @@ export function CatBadge({ cat }) {
 
 export function Tag({ label, onClick, active }) {
   return (
-    <button type="button" className={`pill-tag ${active ? "pill-tag-active" : ""}`} onClick={onClick}>
+    <button type="button" className={`pill-tag ${active ? "pill-tag-active" : ""}`} onClick={onClick} aria-pressed={active}>
       #{label}
     </button>
   );
@@ -30,7 +30,7 @@ export function Tag({ label, onClick, active }) {
 
 export function FilterChip({ label, onClick, tone = "default" }) {
   return (
-    <button type="button" className={`filter-chip filter-chip-${tone}`} onClick={onClick}>
+    <button type="button" className={`filter-chip filter-chip-${tone}`} onClick={onClick} aria-label={`Remove ${label} filter`}>
       <span>{label}</span>
       <span aria-hidden="true">✕</span>
     </button>
@@ -43,6 +43,7 @@ export function IconBtn({ title, onClick, children, danger }) {
       type="button"
       onClick={onClick}
       title={title}
+      aria-label={title}
       className={`icon-btn ${danger ? "icon-btn-danger" : ""}`}
     >
       {children}

@@ -1,29 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { SORT_OPTIONS } from "./data/catalogData";
 import {
-  buildBuiltinScripts,
   filterAndSortScripts,
   getColumnLayout,
   isDesktopApp,
-  loadAppState,
-  makeId,
-  normalizeScript,
-  nowIso,
-  persistFavorites,
-  persistScripts,
   readImportSource,
   saveExportPayload,
-  scriptFingerprint,
 } from "./lib/catalog";
-import { CatalogSidebar, CatalogToolbar, EmptyState, Toasts } from "./components/CatalogChrome";
+import { CatalogSidebar, CatalogToolbar, EmptyState, StorageNotice, Toasts } from "./components/CatalogChrome";
 import ScriptCard from "./components/ScriptCard";
 import { DeleteConfirm, ScriptModal } from "./components/ScriptModal";
+import { useCatalogueState } from "./hooks/useCatalogueState";
+import { useToasts } from "./hooks/useToasts";
+import { useWindowWidth } from "./hooks/useWindowWidth";
 
 export default function App() {
   const desktopShell = isDesktopApp();
-  const [userScripts, setUserScripts] = useState([]);
-  const [favorites, setFavorites] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("all");
   const [activeCat, setActiveCat] = useState(null);
@@ -31,74 +23,30 @@ export default function App() {
   const [sort, setSort] = useState("title-asc");
   const [modal, setModal] = useState(null);
   const [delTarget, setDelTarget] = useState(null);
-  const [toasts, setToasts] = useState([]);
   const [catsOpen, setCatsOpen] = useState(true);
-  const [width, setWidth] = useState(typeof window !== "undefined" ? window.innerWidth : 1400);
-
-  const builtinScripts = useMemo(() => buildBuiltinScripts(), []);
-
-  const pushToast = (title, detail = "") => {
-    const id = makeId("toast");
-    setToasts((current) => [...current, { id, title, detail }]);
-
-    setTimeout(() => {
-      setToasts((current) => current.filter((toast) => toast.id !== id));
-    }, 3200);
-  };
+  const width = useWindowWidth();
+  const { toasts, pushToast, dismissToast } = useToasts();
+  const {
+    userScripts,
+    favorites,
+    loading,
+    storageError,
+    allScripts,
+    allCats,
+    allTags,
+    extraCats,
+    catCounts,
+    addScript,
+    updateScript,
+    deleteScript,
+    toggleFavorite,
+    importItems,
+    retryStorage,
+  } = useCatalogueState();
 
   useEffect(() => {
     document.title = "PowerShell Catalogue";
   }, []);
-
-  useEffect(() => {
-    loadAppState().then(({ scripts, favorites: savedFavorites }) => {
-      setUserScripts(scripts);
-      setFavorites(savedFavorites);
-      setLoading(false);
-    });
-  }, []);
-
-  useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-
-    if (typeof window !== "undefined") {
-      window.addEventListener("resize", onResize);
-      return () => window.removeEventListener("resize", onResize);
-    }
-
-    return undefined;
-  }, []);
-
-  const allScripts = useMemo(
-    () => [
-      ...builtinScripts,
-      ...userScripts.map((script) => ({ ...script, isUser:true })),
-    ],
-    [builtinScripts, userScripts]
-  );
-
-  const allCats = useMemo(
-    () => [...new Set(allScripts.map((script) => script.cat))].sort(),
-    [allScripts]
-  );
-
-  const allTags = useMemo(
-    () => [...new Set(allScripts.flatMap((script) => script.tags))].sort((left, right) => left.localeCompare(right)),
-    [allScripts]
-  );
-
-  const extraCats = useMemo(
-    () => [...new Set(userScripts.map((script) => script.cat))].sort(),
-    [userScripts]
-  );
-
-  const catCounts = useMemo(() => {
-    const counts = {};
-    allScripts.forEach((script) => {
-      counts[script.cat] = (counts[script.cat] || 0) + 1;
-    });
-    return counts;
-  }, [allScripts]);
 
   const filtered = useMemo(
     () => filterAndSortScripts({
@@ -113,68 +61,42 @@ export default function App() {
     [allScripts, tab, activeCat, activeTag, favorites, search, sort]
   );
 
-  const saveUS = async (scripts) => {
-    setUserScripts(scripts);
-    await persistScripts(scripts);
-  };
-
-  const saveFavs = async (nextFavorites) => {
-    setFavorites(nextFavorites);
-    await persistFavorites(nextFavorites);
-  };
-
   const toggleFav = async (id) => {
-    const nextFavorites = favorites.includes(id)
-      ? favorites.filter((favoriteId) => favoriteId !== id)
-      : [...favorites, id];
-
-    await saveFavs(nextFavorites);
-    pushToast(
-      favorites.includes(id) ? "Removed from favorites" : "Added to favorites",
-      allScripts.find((script) => script.id === id)?.title || ""
-    );
+    try {
+      const added = await toggleFavorite(id);
+      pushToast(
+        added ? "Added to favorites" : "Removed from favorites",
+        allScripts.find((script) => script.id === id)?.title || ""
+      );
+    } catch {
+      pushToast("Favorite not saved", "Your storage could not be updated.", "error");
+    }
   };
 
   const handleSave = async (data) => {
-    if (modal.mode === "add") {
-      const nextScripts = [
-        ...userScripts,
-        normalizeScript(
-          {
-            ...data,
-            id: makeId("u"),
-            isUser:true,
-            createdAt: nowIso(),
-            updatedAt: nowIso(),
-          },
-          { isUser:true }
-        ).script,
-      ];
+    try {
+      if (modal.mode === "add") {
+        await addScript(data);
+        pushToast("Script added", data.title);
+      } else {
+        await updateScript(modal.script.id, data);
+        pushToast("Script updated", data.title);
+      }
 
-      await saveUS(nextScripts);
-      pushToast("Script added", data.title);
-    } else {
-      const nextScripts = userScripts.map((script) => (
-        script.id === modal.script.id
-          ? { ...script, ...data, updatedAt: nowIso() }
-          : script
-      ));
-
-      await saveUS(nextScripts);
-      pushToast("Script updated", data.title);
+      setModal(null);
+    } catch {
+      pushToast("Script not saved", "Your storage could not be updated.", "error");
     }
-
-    setModal(null);
   };
 
   const handleDelete = async () => {
-    const nextScripts = userScripts.filter((script) => script.id !== delTarget.id);
-    const nextFavorites = favorites.filter((favoriteId) => favoriteId !== delTarget.id);
-
-    await saveUS(nextScripts);
-    await saveFavs(nextFavorites);
-    pushToast("Script deleted", delTarget.title);
-    setDelTarget(null);
+    try {
+      await deleteScript(delTarget.id);
+      pushToast("Script deleted", delTarget.title);
+      setDelTarget(null);
+    } catch {
+      pushToast("Script not deleted", "Your storage could not be updated.", "error");
+    }
   };
 
   const clearFilters = () => {
@@ -232,53 +154,27 @@ export default function App() {
       return;
     }
 
-    const existingFingerprints = new Set(userScripts.map(scriptFingerprint));
-    const existingIds = new Set(userScripts.map((script) => script.id));
+    try {
+      const result = await importItems(parsed);
 
-    let imported = 0;
-    let skipped = 0;
-    let invalid = 0;
-
-    const normalized = [];
-
-    for (const item of parsed) {
-      const result = normalizeScript(item, { isUser:true, idPrefix:"u" });
-
-      if (!result.valid) {
-        invalid += 1;
-        continue;
+      if (result.error) {
+        pushToast("Import failed", result.error, "error");
+      } else if (!result.scripts.length) {
+        pushToast(
+          "No scripts imported",
+          result.invalid
+            ? `${result.invalid} invalid item(s) found and skipped.`
+            : "Everything in that file already exists in your catalogue."
+        );
+      } else {
+        pushToast(
+          "Import complete",
+          `${result.imported} imported • ${result.skipped} duplicate • ${result.invalid} invalid`
+        );
       }
-
-      const fingerprint = scriptFingerprint(result.script);
-
-      if (existingFingerprints.has(fingerprint)) {
-        skipped += 1;
-        continue;
-      }
-
-      if (existingIds.has(result.script.id)) {
-        result.script.id = makeId("u");
-      }
-
-      result.script.updatedAt = result.script.updatedAt || nowIso();
-      result.script.createdAt = result.script.createdAt || result.script.updatedAt;
-
-      normalized.push(result.script);
-      existingIds.add(result.script.id);
-      existingFingerprints.add(fingerprint);
-      imported += 1;
+    } catch {
+      pushToast("Import not saved", "Your storage could not be updated.", "error");
     }
-
-    if (!normalized.length) {
-      pushToast(
-        "No scripts imported",
-        invalid ? `${invalid} invalid item(s) found and skipped.` : "Everything in that file already exists in your catalogue."
-      );
-      return;
-    }
-
-    await saveUS([...userScripts, ...normalized]);
-    pushToast("Import complete", `${imported} imported • ${skipped} duplicate • ${invalid} invalid`);
   };
 
   const isCompact = width < 980;
@@ -303,7 +199,8 @@ export default function App() {
 
   return (
     <div className="app-page">
-      <Toasts items={toasts} onDismiss={(id) => setToasts((current) => current.filter((toast) => toast.id !== id))} />
+      <Toasts items={toasts} onDismiss={dismissToast} />
+      <StorageNotice error={storageError} onRetry={retryStorage} />
 
       <div
         style={{

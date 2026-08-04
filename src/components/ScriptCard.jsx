@@ -48,11 +48,11 @@ function CodeBlock({ code, output, onCopy }) {
         }}
       >
         <div style={{ display:"flex", gap:4 }}>
-          <button type="button" onClick={() => setView("script")} style={tabStyle(view === "script")}>
+          <button type="button" onClick={() => setView("script")} style={tabStyle(view === "script")} aria-pressed={view === "script"}>
             Script
           </button>
           {output && (
-            <button type="button" onClick={() => setView("output")} style={tabStyle(view === "output")}>
+            <button type="button" onClick={() => setView("output")} style={tabStyle(view === "output")} aria-pressed={view === "output"}>
               Output
             </button>
           )}

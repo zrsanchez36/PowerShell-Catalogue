@@ -2,7 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { LazyStore } from "@tauri-apps/plugin-store";
-import { BUILTIN } from "../data/catalogData";
+import { BUILTIN } from "../data/catalogData.js";
 
 const STORAGE_KEYS = {
   scripts: "ps:user-scripts:v2",
@@ -133,15 +133,17 @@ async function sGet(key, fallback) {
     const raw = await getStorageApi().get(key);
     if (raw == null) return fallback;
     return typeof raw === "string" ? JSON.parse(raw) : raw;
-  } catch {
-    return fallback;
+  } catch (error) {
+    throw new Error(`Unable to read catalogue storage key "${key}".`, { cause:error });
   }
 }
 
 async function sSet(key, value) {
   try {
     await getStorageApi().set(key, value);
-  } catch {}
+  } catch (error) {
+    throw new Error(`Unable to write catalogue storage key "${key}".`, { cause:error });
+  }
 }
 
 let desktopStorePromise;
@@ -359,8 +361,13 @@ export async function loadAppState() {
   const legacyFavs = storedLegacyFavorites?.length ? storedLegacyFavorites : migrationFallback.legacyFavorites;
 
   const scripts = migrateScripts(v2Scripts ?? legacyScripts ?? []);
-  const scriptIds = new Set(scripts.map((script) => script.id));
-  const favorites = [...new Set((v2Favs ?? legacyFavs ?? []).filter((id) => scriptIds.has(id)))];
+  const validFavoriteIds = new Set([
+    ...BUILTIN.map((script) => script.id),
+    ...scripts.map((script) => script.id),
+  ]);
+  const favorites = [...new Set(
+    (v2Favs ?? legacyFavs ?? []).filter((id) => validFavoriteIds.has(id))
+  )];
 
   if (storedScripts == null && (migrationFallback.scripts != null || legacyScripts?.length)) {
     await sSet(STORAGE_KEYS.scripts, scripts);
@@ -379,6 +386,57 @@ export async function persistScripts(scripts) {
 
 export async function persistFavorites(favorites) {
   await sSet(STORAGE_KEYS.favorites, favorites);
+}
+
+export async function persistCatalogueState({ scripts, favorites }) {
+  await persistScripts(scripts);
+  await persistFavorites(favorites);
+}
+
+export function mergeImportedScripts(items, existingScripts = []) {
+  if (!Array.isArray(items)) {
+    return {
+      scripts:[],
+      imported:0,
+      skipped:0,
+      invalid:0,
+      error:"JSON must contain an array of script objects.",
+    };
+  }
+
+  const existingFingerprints = new Set(existingScripts.map(scriptFingerprint));
+  const existingIds = new Set(existingScripts.map((script) => script.id));
+  const scripts = [];
+  let imported = 0;
+  let skipped = 0;
+  let invalid = 0;
+
+  for (const item of items) {
+    const result = normalizeScript(item, { isUser:true, idPrefix:"u" });
+
+    if (!result.valid) {
+      invalid += 1;
+      continue;
+    }
+
+    const fingerprint = scriptFingerprint(result.script);
+
+    if (existingFingerprints.has(fingerprint)) {
+      skipped += 1;
+      continue;
+    }
+
+    if (existingIds.has(result.script.id)) {
+      result.script.id = makeId("u");
+    }
+
+    scripts.push(result.script);
+    existingIds.add(result.script.id);
+    existingFingerprints.add(fingerprint);
+    imported += 1;
+  }
+
+  return { scripts, imported, skipped, invalid, error:null };
 }
 
 export function buildBuiltinScripts() {

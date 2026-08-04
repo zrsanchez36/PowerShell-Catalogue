@@ -4,6 +4,8 @@ import { getCat } from "../data/catalogData";
 export function Toasts({ items, onDismiss }) {
   return (
     <div
+      aria-live="polite"
+      aria-relevant="additions"
       style={{
         position:"fixed",
         top:18,
@@ -18,13 +20,14 @@ export function Toasts({ items, onDismiss }) {
       {items.map((item) => (
         <div
           key={item.id}
+          role={item.tone === "error" ? "alert" : "status"}
           className="surface-panel"
           style={{
             background:"rgba(15,23,42,.92)",
             color:"#e2e8f0",
             borderRadius:14,
             padding:"12px 14px",
-            border:"1px solid rgba(51,65,85,.85)",
+            border:`1px solid ${item.tone === "error" ? "rgba(248,113,113,.75)" : "rgba(51,65,85,.85)"}`,
           }}
         >
           <div style={{ display:"flex", alignItems:"flex-start", gap:10 }}>
@@ -41,6 +44,7 @@ export function Toasts({ items, onDismiss }) {
             <button
               type="button"
               onClick={() => onDismiss(item.id)}
+              aria-label={`Dismiss ${item.title}`}
               style={{
                 background:"transparent",
                 border:"none",
@@ -56,6 +60,41 @@ export function Toasts({ items, onDismiss }) {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+export function StorageNotice({ error, onRetry }) {
+  if (!error) return null;
+
+  return (
+    <div
+      role="alert"
+      style={{
+        position:"fixed",
+        left:"50%",
+        bottom:18,
+        transform:"translateX(-50%)",
+        zIndex:1100,
+        width:"min(560px, calc(100vw - 32px))",
+        display:"flex",
+        alignItems:"center",
+        justifyContent:"space-between",
+        gap:14,
+        padding:"12px 14px",
+        borderRadius:14,
+        background:"#fff7ed",
+        color:"#9a3412",
+        border:"1px solid #fdba74",
+        boxShadow:"0 16px 40px rgba(124,45,18,.18)",
+      }}
+    >
+      <span style={{ fontSize:12.5, lineHeight:1.5 }}>
+        Local storage is unavailable. Changes will not appear as saved until the connection is restored.
+      </span>
+      <button type="button" className="secondary-action" onClick={onRetry}>
+        Retry
+      </button>
     </div>
   );
 }
@@ -196,6 +235,7 @@ export function CatalogSidebar({
               key={key}
               type="button"
               onClick={() => onSelectTab(key)}
+              aria-pressed={tab === key}
               style={{
                 display:"flex",
                 alignItems:"center",
@@ -238,6 +278,7 @@ export function CatalogSidebar({
         <button
           type="button"
           onClick={onToggleCatsOpen}
+          aria-expanded={catsOpen}
           style={{
             width:"100%",
             background:"transparent",
@@ -422,6 +463,7 @@ export function CatalogToolbar({
               ⌕
             </span>
             <input
+              aria-label="Search scripts"
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search title, cmdlet, module, or notes…"
@@ -430,7 +472,7 @@ export function CatalogToolbar({
             />
           </div>
 
-          <select value={sort} onChange={(event) => onSortChange(event.target.value)} className="soft-input" style={{ width:isCompact ? "100%" : 210 }}>
+          <select aria-label="Sort scripts" value={sort} onChange={(event) => onSortChange(event.target.value)} className="soft-input" style={{ width:isCompact ? "100%" : 210 }}>
             {sortOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -439,6 +481,7 @@ export function CatalogToolbar({
           </select>
 
           <div
+            aria-live="polite"
             style={{
               fontSize:12.5,
               color:"#64748b",

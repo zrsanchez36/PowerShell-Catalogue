@@ -134,8 +134,8 @@ export default function App() {
   };
 
   const importScripts = async (file) => {
-    const text = await readImportSource(file).catch(() => {
-      pushToast("Import failed", "The selected file could not be read.");
+    const text = await readImportSource(file).catch((error) => {
+      pushToast("Import failed", error?.message || "The selected file could not be read.", "error");
       return null;
     });
 

@@ -219,7 +219,7 @@ export function CatalogSidebar({
             {isDesktop ? "Desktop Storage" : "Browser Storage"}
           </div>
           <div style={{ fontSize:12.5, lineHeight:1.55, color:"#9fb2ca", marginTop:6 }}>
-            Your custom scripts stay on this device until you export them to JSON.
+            Your custom scripts stay on this device until you export them to JSON. They are saved as plaintext; do not include passwords, tokens, or credentials.
           </div>
         </div>
       </div>

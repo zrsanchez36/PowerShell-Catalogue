@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import {
   buildBuiltinScripts,
   filterAndSortScripts,
-  highlight,
+  IMPORT_LIMITS,
   loadAppState,
   mergeImportedScripts,
   normalizeScript,
   normalizeTags,
   persistFavorites,
+  readImportSource,
+  tokenizePowerShell,
 } from "../src/lib/catalog.js";
 
 function installLocalStorage(initial = {}) {
@@ -100,6 +102,48 @@ test("imports skip duplicates and invalid items while resolving id collisions", 
   assert.notEqual(result.scripts[0].id, "shared-id");
 });
 
+test("imports reject files that exceed the byte limit before reading them", async () => {
+  let readAttempted = false;
+  const file = {
+    size:IMPORT_LIMITS.maxFileBytes + 1,
+    async text() {
+      readAttempted = true;
+      return "[]";
+    },
+  };
+
+  await assert.rejects(readImportSource(file), /5 MB or smaller/);
+  assert.equal(readAttempted, false);
+});
+
+test("imports reject collections that exceed the item limit", () => {
+  const item = { title:"Status", cat:"System", code:"Get-Date" };
+  const items = Array.from({ length:IMPORT_LIMITS.maxItems + 1 }, () => item);
+  const result = mergeImportedScripts(items);
+
+  assert.equal(result.imported, 0);
+  assert.match(result.error, new RegExp(`at most ${IMPORT_LIMITS.maxItems}`));
+});
+
+test("imports skip fields and tags that exceed schema limits", () => {
+  const result = mergeImportedScripts([
+    {
+      title:"x".repeat(IMPORT_LIMITS.fields.title + 1),
+      cat:"System",
+      code:"Get-Date",
+    },
+    {
+      title:"Bad tags",
+      cat:"System",
+      code:"Get-Date",
+      tags:{ unsafe:true },
+    },
+  ]);
+
+  assert.equal(result.imported, 0);
+  assert.equal(result.invalid, 2);
+});
+
 test("filtering combines view, category, search, and sorting", () => {
   const scripts = [
     normalizeScript({ id:"1", title:"Zulu", cat:"System", code:"Get-Date", tags:["time"] }, { isUser:true }).script,
@@ -120,10 +164,14 @@ test("filtering combines view, category, search, and sorting", () => {
   assert.deepEqual(result.map((script) => script.title), ["Beta", "Zulu"]);
 });
 
-test("syntax highlighting escapes user-provided markup", () => {
-  const output = highlight("<script>alert('x')</script>");
-  assert.equal(output.includes("<script>"), false);
-  assert.equal(output.includes("&lt;script&gt;"), true);
+test("syntax highlighting returns text tokens without generating HTML", () => {
+  const input = "<script>$value = Get-Date -Format 'o'</script>";
+  const tokens = tokenizePowerShell(input);
+
+  assert.equal(tokens.map((token) => token.text).join(""), input);
+  assert.equal(tokens.some((token) => token.type === "variable" && token.text === "$value"), true);
+  assert.equal(tokens.some((token) => token.type === "cmdlet" && token.text === "Get-Date"), true);
+  assert.equal(tokens.every((token) => !token.text.includes("&lt;")), true);
 });
 
 test("tag normalization accepts arrays and comma-separated values", () => {

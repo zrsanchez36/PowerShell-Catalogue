@@ -254,6 +254,40 @@ button:disabled {
   margin-top: 8px;
 }
 
+.ps-token-plain {
+  color: #e2e8f0;
+}
+
+.ps-token-string {
+  color: #86efac;
+}
+
+.ps-token-comment {
+  color: #64748b;
+  font-style: italic;
+}
+
+.ps-token-variable {
+  color: #93c5fd;
+}
+
+.ps-token-cmdlet {
+  color: #f472b6;
+  font-weight: 500;
+}
+
+.ps-token-control {
+  color: #c084fc;
+}
+
+.ps-token-parameter {
+  color: #fbbf24;
+}
+
+.ps-token-number {
+  color: #fb923c;
+}
+
 .sidebar-action {
   width: 100%;
   display: block;
@@ -333,6 +367,16 @@ button:disabled {
   background: rgba(255, 255, 255, 0.8);
   color: #64748b;
   cursor: pointer;
+}
+
+.plaintext-storage-warning {
+  padding: 11px 12px;
+  border: 1px solid #fbbf24;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .app-page {

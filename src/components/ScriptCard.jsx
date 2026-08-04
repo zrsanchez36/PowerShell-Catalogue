@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { highlight } from "../lib/catalog";
+import { tokenizePowerShell } from "../lib/catalog";
 import { CatBadge, IconBtn, MetaRow, Tag } from "./ui";
 
 function CodeBlock({ code, output, onCopy }) {
@@ -74,8 +74,13 @@ function CodeBlock({ code, output, onCopy }) {
                 whiteSpace:"pre",
                 overflowX:"auto",
               }}
-              dangerouslySetInnerHTML={{ __html: highlight(shown) }}
-            />
+            >
+              {tokenizePowerShell(shown).map((token, index) => (
+                <span key={index} className={`ps-token-${token.type}`}>
+                  {token.text}
+                </span>
+              ))}
+            </pre>
             {needsClip && (
               <button type="button" className="ghost-code-action ghost-code-expand" onClick={() => setExpanded((value) => !value)}>
                 {expanded ? "▲ collapse" : `▼ ${lines.length - limit} more lines`}

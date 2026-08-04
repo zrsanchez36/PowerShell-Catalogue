@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { readTextFile, stat, writeTextFile } from "@tauri-apps/plugin-fs";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { BUILTIN } from "../data/catalogData.js";
 
@@ -18,6 +18,31 @@ const DESKTOP_STORE_FILE = "catalogue-state.json";
 const EXPORT_FILENAME = "my-powershell-catalogue-scripts.json";
 const BUILTIN_TIMESTAMP = "2026-04-07T00:00:00.000Z";
 
+export const IMPORT_LIMITS = Object.freeze({
+  maxFileBytes:5 * 1024 * 1024,
+  maxItems:2500,
+  maxTags:50,
+  maxTagLength:64,
+  fields:Object.freeze({
+    id:200,
+    title:200,
+    cat:100,
+    category:100,
+    desc:2000,
+    description:2000,
+    code:200000,
+    output:100000,
+    prerequisites:4000,
+    modules:4000,
+    psVersion:200,
+    environment:500,
+    author:200,
+    notes:20000,
+    updatedAt:100,
+    createdAt:100,
+  }),
+});
+
 const PS_CMDLETS = [
   "Get-ADUser","Search-ADAccount","Unlock-ADAccount","Get-ADGroupMember","Get-ADGroup",
   "Export-Csv","Import-Csv","Get-PSDrive","Get-Process","Get-CimInstance","Get-ItemProperty",
@@ -29,12 +54,8 @@ const PS_CMDLETS = [
   "ipconfig","netsh",
 ];
 
-export function highlight(raw = "") {
+export function tokenizePowerShell(raw = "") {
   const input = String(raw);
-  const esc = (value) => value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
   const kwPat = PS_CMDLETS.map((cmdlet) => cmdlet.replace(/[-]/g, "\\$&")).join("|");
 
   const re = new RegExp(
@@ -48,37 +69,38 @@ export function highlight(raw = "") {
     "g"
   );
 
-  let out = "";
+  const tokens = [];
   let last = 0;
   let match;
 
-  const span = (color, text, extra = "") =>
-    `<span style="color:${color}${extra}">${esc(text)}</span>`;
+  const pushToken = (type, text) => {
+    if (text) tokens.push({ type, text });
+  };
 
   while ((match = re.exec(input)) !== null) {
     if (match.index > last) {
-      out += span("#e2e8f0", input.slice(last, match.index));
+      pushToken("plain", input.slice(last, match.index));
     }
 
     const [full, stringToken, commentToken, variableToken, cmdToken, controlToken, paramToken, numberToken] = match;
 
-    if (stringToken !== undefined) out += span("#86efac", stringToken);
-    else if (commentToken !== undefined) out += span("#64748b", commentToken, ";font-style:italic");
-    else if (variableToken !== undefined) out += span("#93c5fd", variableToken);
-    else if (cmdToken !== undefined) out += span("#f472b6", cmdToken, ";font-weight:500");
-    else if (controlToken !== undefined) out += span("#c084fc", controlToken);
-    else if (paramToken !== undefined) out += span("#fbbf24", `-${paramToken}`);
-    else if (numberToken !== undefined) out += span("#fb923c", numberToken);
-    else out += span("#e2e8f0", full);
+    if (stringToken !== undefined) pushToken("string", stringToken);
+    else if (commentToken !== undefined) pushToken("comment", commentToken);
+    else if (variableToken !== undefined) pushToken("variable", variableToken);
+    else if (cmdToken !== undefined) pushToken("cmdlet", cmdToken);
+    else if (controlToken !== undefined) pushToken("control", controlToken);
+    else if (paramToken !== undefined) pushToken("parameter", `-${paramToken}`);
+    else if (numberToken !== undefined) pushToken("number", numberToken);
+    else pushToken("plain", full);
 
     last = match.index + full.length;
   }
 
   if (last < input.length) {
-    out += span("#e2e8f0", input.slice(last));
+    pushToken("plain", input.slice(last));
   }
 
-  return out;
+  return tokens;
 }
 
 function getStorageApi() {
@@ -204,9 +226,58 @@ function normalizeDialogPath(selection) {
   return selection || null;
 }
 
+function assertImportSize(size) {
+  if (size > IMPORT_LIMITS.maxFileBytes) {
+    const maxMb = Math.round(IMPORT_LIMITS.maxFileBytes / 1024 / 1024);
+    throw new Error(`Import files must be ${maxMb} MB or smaller.`);
+  }
+}
+
+function textByteLength(text) {
+  return new TextEncoder().encode(text).byteLength;
+}
+
+function validateImportItem(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return false;
+  }
+
+  for (const [field, maxLength] of Object.entries(IMPORT_LIMITS.fields)) {
+    const value = raw[field];
+    if (value == null) continue;
+
+    if (["prerequisites", "modules"].includes(field) && Array.isArray(value)) {
+      if (value.some((item) => typeof item !== "string") || value.join(", ").length > maxLength) {
+        return false;
+      }
+    } else if (typeof value !== "string" || value.length > maxLength) {
+      return false;
+    }
+  }
+
+  if (raw.tags != null) {
+    if (!Array.isArray(raw.tags) && typeof raw.tags !== "string") return false;
+    const tags = Array.isArray(raw.tags) ? raw.tags : raw.tags.split(",");
+    if (
+      tags.length > IMPORT_LIMITS.maxTags ||
+      tags.some((tag) => typeof tag !== "string" || tag.trim().length > IMPORT_LIMITS.maxTagLength)
+    ) {
+      return false;
+    }
+  }
+
+  if (raw.requiresAdmin != null && typeof raw.requiresAdmin !== "boolean") return false;
+  if (raw.safety != null && typeof raw.safety !== "string") return false;
+
+  return true;
+}
+
 export async function readImportSource(file) {
   if (file) {
-    return file.text();
+    assertImportSize(file.size || 0);
+    const text = await file.text();
+    assertImportSize(textByteLength(text));
+    return text;
   }
 
   if (!isDesktopApp()) {
@@ -226,7 +297,11 @@ export async function readImportSource(file) {
     return null;
   }
 
-  return readTextFile(selectedPath);
+  const metadata = await stat(selectedPath);
+  assertImportSize(metadata.size);
+  const text = await readTextFile(selectedPath);
+  assertImportSize(textByteLength(text));
+  return text;
 }
 
 export async function saveExportPayload(scripts) {
@@ -404,6 +479,16 @@ export function mergeImportedScripts(items, existingScripts = []) {
     };
   }
 
+  if (items.length > IMPORT_LIMITS.maxItems) {
+    return {
+      scripts:[],
+      imported:0,
+      skipped:0,
+      invalid:items.length,
+      error:`Import files may contain at most ${IMPORT_LIMITS.maxItems} scripts.`,
+    };
+  }
+
   const existingFingerprints = new Set(existingScripts.map(scriptFingerprint));
   const existingIds = new Set(existingScripts.map((script) => script.id));
   const scripts = [];
@@ -412,6 +497,11 @@ export function mergeImportedScripts(items, existingScripts = []) {
   let invalid = 0;
 
   for (const item of items) {
+    if (!validateImportItem(item)) {
+      invalid += 1;
+      continue;
+    }
+
     const result = normalizeScript(item, { isUser:true, idPrefix:"u" });
 
     if (!result.valid) {

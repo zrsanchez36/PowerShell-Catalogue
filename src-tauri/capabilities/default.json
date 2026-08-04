@@ -8,7 +8,9 @@
   "permissions": [
     "core:default",
     "dialog:default",
-    "fs:default",
+    "fs:allow-read-text-file",
+    "fs:allow-stat",
+    "fs:allow-write-text-file",
     "store:default"
   ]
 }

@@ -110,6 +110,10 @@ export function ScriptModal({ mode, script, extraCats, onSave, onClose }) {
         </div>
 
         <div style={{ padding:"18px 24px 24px", display:"flex", flexDirection:"column", gap:14 }}>
+          <div className="plaintext-storage-warning" role="note">
+            <strong>Plaintext storage:</strong> Saved snippets are not encrypted. Browser storage and the desktop app store are not secure places for passwords, tokens, credentials, or other secrets.
+          </div>
+
           {errors.length > 0 && (
             <div
               role="alert"

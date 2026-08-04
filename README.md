@@ -11,7 +11,7 @@ A React + Vite app for organizing PowerShell snippets in a searchable catalogue.
 
 ## Requirements
 
-- Node.js 18 or newer
+- Node.js 20.19+ or 22.12+
 - npm 9 or newer
 - A modern browser such as Chrome, Edge, Firefox, or Safari
 
@@ -64,6 +64,8 @@ Then open the local Vite URL shown in your terminal, usually:
 - This app does not require a backend or user account
 - In the browser, your custom scripts and favorites are saved locally in that browser
 - In the desktop app, your custom scripts and favorites are saved in app storage on that device
+- Saved snippets are stored as plaintext and are not encrypted
+- Do not save passwords, API tokens, credentials, private keys, or other secrets in the catalogue
 - If you switch devices or clear local data, your saved items may be lost unless you exported them first
 
 ## Build
